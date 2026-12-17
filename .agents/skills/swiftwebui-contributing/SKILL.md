@@ -126,7 +126,7 @@ If you need a newer SwiftCSS, the `from:` version in `Package.swift` has to be r
 - `README.md`: update the example if the recommended API changed. Keep it concise
   and make sure it compiles.
 - `ARCHITECTURE.md`: if ownership or the pipeline changed.
-- **The skills in `.claude/skills/`**: add the new view or modifier to
+- **The skills in `.agents/skills/`**: add the new view or modifier to
   `swiftwebui/references/modifiers.md` or `views.md`, and to the "CSS you were
   about to write" table, so agents use it.
 

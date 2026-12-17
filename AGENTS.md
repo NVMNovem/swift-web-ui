@@ -1,6 +1,6 @@
 # AI Architecture Rules
 
-Agent skills live in `.claude/skills/`. Read them before writing SwiftWebUI code:
+Agent skills live in `.agents/skills/`, in the open Agent Skills format (a folder with a `SKILL.md`), so any AI tool can use them. `.claude/skills` is a symlink to the same folder for Claude Code. Whatever tool you are, read the matching skill before writing SwiftWebUI code:
 
 - `swiftwebui/SKILL.md` — writing views and styling with the DSL: which view or modifier to use instead of hand-written CSS, and where SwiftWebUI differs from SwiftUI.
 - `swiftwebui-contributing/SKILL.md` — extending the package: ownership, SwiftUI naming, lowering, tests, documentation.
