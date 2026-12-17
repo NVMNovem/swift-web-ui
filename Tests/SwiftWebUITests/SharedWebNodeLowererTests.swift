@@ -175,6 +175,67 @@ import Testing
     }
 }
 
+@Test func sharedLowererLowersColorAndBackgroundDeclarations() {
+    let foreground = requireElement(lower(Text("Ink").foregroundStyle(Color("var(--ink)"))))
+    #expect(foreground?.styles == [.init(name: "color", value: "var(--ink)")])
+
+    let backgroundColor = requireElement(lower(Text("Fill").background(Color("#fafafa"))))
+    #expect(backgroundColor?.styles == [.init(name: "background-color", value: "#fafafa")])
+
+    let background = requireElement(lower(Text("Fill").background("linear-gradient(#fff, #000)")))
+    #expect(background?.styles == [.init(name: "background", value: "linear-gradient(#fff, #000)")])
+}
+
+@Test func sharedLowererMapsEveryTextTransform() {
+    let values: [(TextTransform, String)] = [
+        (.none, "none"),
+        (.uppercase, "uppercase"),
+        (.lowercase, "lowercase"),
+        (.capitalize, "capitalize"),
+    ]
+
+    for (value, expected) in values {
+        let text = requireElement(lower(Text("Label").textTransform(value)))
+        #expect(text?.styles == [.init(name: "text-transform", value: expected)])
+    }
+}
+
+@Test func sharedLowererMapsEveryTextAlignment() {
+    let values: [(TextAlignment, String)] = [
+        (.leading, "left"),
+        (.center, "center"),
+        (.trailing, "right"),
+        (.justified, "justify"),
+    ]
+
+    for (value, expected) in values {
+        let text = requireElement(lower(Text("Paragraph").textAlign(value)))
+        #expect(text?.styles == [.init(name: "text-align", value: expected)])
+    }
+}
+
+@Test func sharedLowererMapsEveryTextDecoration() {
+    let values: [(TextDecoration, String)] = [
+        (.none, "none"),
+        (.underline, "underline"),
+        (.lineThrough, "line-through"),
+        (.overline, "overline"),
+    ]
+
+    for (value, expected) in values {
+        let text = requireElement(lower(Text("Link").textDecoration(value)))
+        #expect(text?.styles == [.init(name: "text-decoration", value: expected)])
+    }
+}
+
+@Test func sharedLowererAssemblesBorderFromItsParts() {
+    let solid = requireElement(lower(Text("Card").border(width: .px(1), color: Color("var(--border)"))))
+    #expect(solid?.styles == [.init(name: "border", value: "1px solid var(--border)")])
+
+    let dashed = requireElement(lower(Text("Card").border(width: .px(2), style: .dashed, color: Color("#ccc"))))
+    #expect(dashed?.styles == [.init(name: "border", value: "2px dashed #ccc")])
+}
+
 @Test func sharedLowererPreservesModifierAndChildOrderAndCanonicalAttributes() {
     let node = requireElement(lower(
         VStack {

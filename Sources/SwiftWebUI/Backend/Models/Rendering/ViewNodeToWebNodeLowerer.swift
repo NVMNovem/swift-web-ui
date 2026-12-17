@@ -451,7 +451,7 @@ public struct ViewNodeToWebNodeLowerer {
         var styles: [WebStyleDeclaration] = [
             .init(name: "padding", value: "0.5rem 0.75rem"),
             .init(name: "font-weight", value: "600"),
-            .init(name: "text-align", value: textAlignmentValue(column.alignment)),
+            style(TextAlign(textAlignmentValue(column.alignment)).cssDeclaration),
             .init(name: "background-color", value: "var(--swiftwebui-table-header-background, #f6f6f6)"),
             .init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"),
             .init(name: "white-space", value: "nowrap"),
@@ -468,7 +468,7 @@ public struct ViewNodeToWebNodeLowerer {
     private func bodyCellStyles(_ column: TableNode.Column) -> [WebStyleDeclaration] {
         [
             .init(name: "padding", value: "0.5rem 0.75rem"),
-            .init(name: "text-align", value: textAlignmentValue(column.alignment)),
+            style(TextAlign(textAlignmentValue(column.alignment)).cssDeclaration),
             .init(name: "vertical-align", value: "middle"),
             .init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"),
         ]
@@ -493,7 +493,7 @@ public struct ViewNodeToWebNodeLowerer {
             .init(name: "font", value: "inherit"),
             .init(name: "text-transform", value: "inherit"),
             .init(name: "letter-spacing", value: "inherit"),
-            .init(name: "text-align", value: textAlignmentValue(column.alignment)),
+            style(TextAlign(textAlignmentValue(column.alignment)).cssDeclaration),
             .init(name: "cursor", value: "pointer"),
         ]
     }
@@ -554,13 +554,13 @@ public struct ViewNodeToWebNodeLowerer {
             case .minHeight(let value): styles.append(style(MinHeight(value).cssDeclaration))
             case .maxHeight(let value): styles.append(style(MaxHeight(value).cssDeclaration))
             case .background(let background):
-                styles.append(background.color.map { .init(name: "background-color", value: $0.rawValue) }
+                styles.append(background.color.map { style(BackgroundColor($0).cssDeclaration) }
                     ?? .init(name: "background", value: background.rawCSSValue))
-            case .foregroundStyle(let value): styles.append(.init(name: "color", value: value.rawValue))
+            case .foregroundStyle(let value): styles.append(style(value.cssDeclaration))
             case .fontWeight(let value): styles.append(style(FontWeight(value).cssDeclaration))
             case .font(let value): styles.append(contentsOf: fontStyles(value))
             case .letterSpacing(let value): styles.append(style(LetterSpacing(value).cssDeclaration))
-            case .textTransform(let value): styles.append(.init(name: "text-transform", value: textTransformValue(value)))
+            case .textTransform(let value): styles.append(style(SwiftCSS.TextTransform(textTransformValue(value)).cssDeclaration))
             case .wordBreak(let value): styles.append(style(WordBreak(value).cssDeclaration))
             case .whiteSpace(let value): styles.append(style(WhiteSpace(value).cssDeclaration))
             case .textOverflow(let value): styles.append(style(TextOverflow(value).cssDeclaration))
@@ -585,9 +585,9 @@ public struct ViewNodeToWebNodeLowerer {
                     // whatever font and `line-height` the text is set in.
                     styles.append(style(MinHeight(.lh(Double(minimum))).cssDeclaration))
                 }
-            case .lineHeight(let value): styles.append(.init(name: "line-height", value: value.rawValue))
-            case .textAlign(let value): styles.append(.init(name: "text-align", value: textAlignmentValue(value)))
-            case .textDecoration(let value): styles.append(.init(name: "text-decoration", value: textDecorationValue(value)))
+            case .lineHeight(let value): styles.append(style(LineHeight(value).cssDeclaration))
+            case .textAlign(let value): styles.append(style(TextAlign(textAlignmentValue(value)).cssDeclaration))
+            case .textDecoration(let value): styles.append(style(SwiftCSS.TextDecoration(textDecorationValue(value)).cssDeclaration))
             case .opacity(let value): styles.append(style(Opacity(value).cssDeclaration))
             case .transform(let value): styles.append(style(Transform(value).cssDeclaration))
             case .transition(let value): styles.append(style(Transition(value).cssDeclaration))
@@ -876,12 +876,12 @@ private func alignmentValue(_ alignment: Alignment, crossAxis: LayoutAxis) -> St
     }
 }
 
-private func textTransformValue(_ value: TextTransform) -> String {
+private func textTransformValue(_ value: TextTransform) -> TextTransformValue {
     switch value {
-    case .none: "none"
-    case .uppercase: "uppercase"
-    case .lowercase: "lowercase"
-    case .capitalize: "capitalize"
+    case .none: .none
+    case .uppercase: .uppercase
+    case .lowercase: .lowercase
+    case .capitalize: .capitalize
     }
 }
 
@@ -895,21 +895,21 @@ private func ariaSortValue(_ order: TableSortOrder?) -> String {
     }
 }
 
-private func textAlignmentValue(_ value: TextAlignment) -> String {
+private func textAlignmentValue(_ value: TextAlignment) -> TextAlignValue {
     switch value {
-    case .leading: "left"
-    case .center: "center"
-    case .trailing: "right"
-    case .justified: "justify"
+    case .leading: .left
+    case .center: .center
+    case .trailing: .right
+    case .justified: .justify
     }
 }
 
-private func textDecorationValue(_ value: TextDecoration) -> String {
+private func textDecorationValue(_ value: TextDecoration) -> TextDecorationValue {
     switch value {
-    case .none: "none"
-    case .underline: "underline"
-    case .lineThrough: "line-through"
-    case .overline: "overline"
+    case .none: .none
+    case .underline: .underline
+    case .lineThrough: .lineThrough
+    case .overline: .overline
     }
 }
 
