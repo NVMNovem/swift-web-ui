@@ -7,7 +7,9 @@ DerivedData/
 **/.docc-build/
 .swiftpm
 .netrc
-.claude
+# Local Claude Code state stays out of git; the shared project skills do not.
+.claude/*
+!.claude/skills/
 Examples/RuntimeCounter/dist/
 Examples/RuntimeCounter/.dist-staging/
 Examples/RuntimeCounter/.dist-previous/
