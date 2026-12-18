@@ -110,7 +110,7 @@ public struct Table<Data: Sequence>: View {
                 }
                 rows.append(.init(cells: cells, background: rowBackground?(row), modifiers: tableRow.modifiers))
             }
-            sections.append(.init(title: group.title, rows: rows))
+            sections.append(.init(title: group.title, titleModifiers: group.titleModifiers, rows: rows))
         }
 
         return .table(.init(
@@ -159,29 +159,36 @@ public struct Table<Data: Sequence>: View {
         return activeSort.order == .ascending ? ascending : Array(ascending.reversed())
     }
 
+    /// One body group before it is sorted and lowered.
+    private struct RowGroup {
+        var title: String?
+        var titleModifiers: [ViewModifierNode] = []
+        var rows: [TableRow<Row>]
+    }
+
     /// The body groups: one per ``Section``, and one per run of rows outside a
     /// section. A table built from `data` alone is one untitled group.
-    private func rowGroups() -> [(title: String?, rows: [TableRow<Row>])] {
+    private func rowGroups() -> [RowGroup] {
         guard let rowContent else {
             var rows: [TableRow<Row>] = []
             for row in data { rows.append(TableRow(row)) }
-            return [(nil, rows)]
+            return [RowGroup(title: nil, rows: rows)]
         }
-        var groups: [(title: String?, rows: [TableRow<Row>])] = []
+        var groups: [RowGroup] = []
         var loose: [TableRow<Row>] = []
         for entry in rowContent.entries {
             switch entry {
             case .row(let row):
                 loose.append(row)
-            case .section(let title, let rows):
+            case .section(let title, let titleModifiers, let rows):
                 if !loose.isEmpty {
-                    groups.append((nil, loose))
+                    groups.append(RowGroup(title: nil, rows: loose))
                     loose = []
                 }
-                groups.append((title, rows))
+                groups.append(RowGroup(title: title, titleModifiers: titleModifiers, rows: rows))
             }
         }
-        if !loose.isEmpty || groups.isEmpty { groups.append((nil, loose)) }
+        if !loose.isEmpty || groups.isEmpty { groups.append(RowGroup(title: nil, rows: loose)) }
         return groups
     }
 

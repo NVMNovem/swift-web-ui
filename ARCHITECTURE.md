@@ -83,7 +83,9 @@ comparator or a sorted copy of the data. A table declared with a `rows:` builder
 `TableRow`s and `Section`s as a concrete `TableRows` list, built by
 `TableRowBuilder` the way `TableColumnBuilder` builds columns; the `TableNode`
 holds one section per `tbody`, and row styling travels as the row's
-`ViewModifierNode`s, lowered on the `tr` by the same code as any element.
+`ViewModifierNode`s, lowered on the `tr` by the same code as any element. A
+section's title-row styling travels the same way, as the section's
+`ViewModifierNode`s, and is lowered on its `th`, replacing the defaults it sets.
 `Section` and `ForEach` are views only when their content is a view, so the same
 names serve the rows builder without type erasure.
 

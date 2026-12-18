@@ -192,6 +192,13 @@ Table(of: Line.self, id: { $0.id }) {
 - ``TableRow/font(_:)``, ``TableRow/bold(_:)`` and
   ``TableRow/foregroundStyle(_:)`` style the `tr`, so every cell in the row
   inherits them. A cell that sets its own font or colour still wins.
+- The title row is styled on the ``Section``, with the modifiers SwiftUI uses
+  for a list row and its text: ``Section/listRowBackground(_:)`` paints it in
+  place of the header background, and ``Section/font(_:)``, ``Section/bold(_:)``,
+  ``Section/foregroundStyle(_:)`` and ``Section/multilineTextAlignment(_:)``
+  set its text. They land on the title cell and replace the defaults they set —
+  a font with a weight replaces the semibold, an alignment the leading one. See
+  <doc:Tables#Sections-as-separator-bars>.
 - A sorted table sorts the rows within each section. The sections keep the order
   they were declared in.
 - ``Table/rowBackground(_:)``, ``Table/listRowSpacing(_:)`` and
@@ -201,6 +208,33 @@ Table(of: Line.self, id: { $0.id }) {
 - Rows take their identity from the table's `id:`, or from rows that are
   `Identifiable`, so a ``ForEach`` in `rows:` needs no `id:` of its own. A
   ``Section`` inside a section is not nested: its rows join the outer section.
+
+### Sections as separator bars
+
+Styled, a section's title row reads as a coloured bar between groups:
+
+```swift
+Table(of: Line.self, id: { $0.id }) {
+    TableColumn("Article", value: { $0.article })
+    TableColumn("Length", alignment: .trailing, value: { $0.length })
+} rows: {
+    ForEach(groups) { group in
+        Section(group.title) {                 // "1 TEST ZAGEN"
+            ForEach(group.lines) { TableRow($0) }
+        }
+        .listRowBackground(Background(.hex("#365A87")))
+        .foregroundStyle(.white)
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .multilineTextAlignment(.center)
+    }
+}
+.listRowSpacing(.px(4))
+.listRowCornerRadius(.px(5))   // the title row is rounded too
+```
+
+The styling applies to the title row only; the section's rows keep their own
+look and take ``TableRow`` modifiers as before. A section left unstyled looks as
+it always has.
 
 ## Row identity
 

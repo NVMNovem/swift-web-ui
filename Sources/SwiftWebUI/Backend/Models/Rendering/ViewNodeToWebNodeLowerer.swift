@@ -395,7 +395,7 @@ public struct ViewNodeToWebNodeLowerer {
             var attributes: [WebAttribute] = []
             if let title = section.title {
                 attributes.append(.init(name: "class", value: "swiftwebui-table-section"))
-                rows.append(sectionHeaderRow(title, table: table))
+                rows.append(sectionHeaderRow(title, modifiers: section.titleModifiers, table: table))
             }
             for row in section.rows { rows.append(bodyRow(row)) }
             children.append(.element(.init(tagName: "tbody", attributes: attributes, children: rows)))
@@ -412,7 +412,12 @@ public struct ViewNodeToWebNodeLowerer {
 
     /// The title row of a table section: one `th` spanning every column, a header
     /// for the rows of its `tbody`.
-    private func sectionHeaderRow(_ title: String, table: TableNode) -> WebNode {
+    ///
+    /// The section's own styling lands on that cell, where the defaults are, and
+    /// replaces each default it sets rather than following it: a background
+    /// replaces the header background, a font weight the semibold, an alignment
+    /// the leading `text-align`.
+    private func sectionHeaderRow(_ title: String, modifiers: [ViewModifierNode], table: TableNode) -> WebNode {
         var styles: [WebStyleDeclaration] = [
             .init(name: "padding", value: "0.5rem 0.75rem"),
             .init(name: "font-weight", value: "600"),
@@ -424,6 +429,15 @@ public struct ViewNodeToWebNodeLowerer {
         }
         if let radius = table.rowCornerRadius {
             styles += rowCornerStyles(radius, isFirst: true, isLast: true)
+        }
+        // The modifiers are lowered as they would be on any element; only the
+        // declarations they make are kept, after the defaults they replace.
+        if !modifiers.isEmpty, case .element(let styled) = element(tagName: "th", modifiers: modifiers) {
+            var overridden = styled.styles.map { $0.name }
+            // A `background` shorthand resets the background colour as well.
+            if overridden.contains("background") { overridden.append("background-color") }
+            styles.removeAll { overridden.contains($0.name) }
+            styles += styled.styles
         }
         let cell = WebNode.element(.init(
             tagName: "th",

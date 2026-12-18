@@ -432,6 +432,103 @@ extension LineGroup: Identifiable { var id: String { title } }
     #expect(!plainHeader.styles.contains { $0.name.hasSuffix("-radius") })
 }
 
+@Test func anUnstyledSectionTitleKeepsTheDefaultLook() {
+    let table = requireTableElement(lineTable())
+    let header = children(of: children(of: children(of: table!)[1])[0])[0]
+    #expect(header.styles == [
+        .init(name: "padding", value: "0.5rem 0.75rem"),
+        .init(name: "font-weight", value: "600"),
+        .init(name: "text-align", value: "left"),
+        .init(name: "background-color", value: "var(--swiftwebui-table-header-background, #f6f6f6)"),
+        .init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"),
+    ])
+    #expect(header.attributes.map(\.name) == ["class", "colspan", "scope"])
+}
+
+private func styledSectionTable() -> Table<[Line]> {
+    Table(of: Line.self) {
+        TableColumn("Article", value: { $0.article })
+        TableColumn("Length", value: { $0.length }) { Text("\($0.length)") }
+    } rows: {
+        Section("1 TEST ZAGEN") {
+            ForEach(lineGroups[0].lines) { TableRow($0) }
+        }
+        .listRowBackground(Background(.hex("#365A87")))
+        .foregroundStyle(.white)
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .multilineTextAlignment(.center)
+        Section("2 PLAIN") {
+            ForEach(lineGroups[1].lines) { TableRow($0) }
+        }
+    }
+}
+
+@Test func sectionTitleStylingLandsOnTheTitleCellAndReplacesItsDefaults() {
+    let table = requireTableElement(styledSectionTable())
+    let bodies = Array(children(of: table!).dropFirst())
+    let header = children(of: children(of: bodies[0])[0])[0]
+    let names = header.styles.map(\.name)
+    for name in ["background-color", "color", "font-size", "font-weight", "font-family", "text-align"] {
+        #expect(names.filter { $0 == name }.count == 1, "\(name) appears once")
+    }
+    #expect(header.styles.contains { $0.name == "background-color" && $0.value == "#365A87" })
+    #expect(header.styles.contains { $0.name == "color" && $0.value == "white" })
+    #expect(header.styles.contains { $0.name == "font-size" && $0.value == "13px" })
+    #expect(header.styles.contains { $0.name == "font-weight" && $0.value == "600" })
+    #expect(header.styles.contains { $0.name == "text-align" && $0.value == "center" })
+    #expect(header.styles.contains { $0.name == "padding" })
+
+    // Only the styled section changes; its rows and the next section do not.
+    let plainHeader = children(of: children(of: bodies[1])[0])[0]
+    #expect(plainHeader.styles.contains { $0.name == "background-color" && $0.value.hasPrefix("var(") })
+    let firstRow = children(of: bodies[0])[1]
+    #expect(firstRow.styles.isEmpty)
+}
+
+@Test func sectionTitleBoldAndGradientBackground() {
+    let table = requireTableElement(
+        Table(of: Line.self) {
+            TableColumn("Article", value: { $0.article })
+        } rows: {
+            Section("Bold") { TableRow(lineGroups[0].lines[0]) }
+                .bold()
+                .listRowBackground("linear-gradient(#fff, #eee)")
+            Section("Unchanged") { TableRow(lineGroups[0].lines[1]) }
+                .bold(false)
+                .listRowBackground(nil)
+                .font(nil)
+        }
+    )
+    let bodies = Array(children(of: table!).dropFirst())
+    let bold = children(of: children(of: bodies[0])[0])[0]
+    #expect(bold.styles.contains { $0.name == "font-weight" && $0.value == "bold" })
+    #expect(bold.styles.contains { $0.name == "background" && $0.value == "linear-gradient(#fff, #eee)" })
+    // The shorthand replaces the default colour rather than fighting it.
+    #expect(!bold.styles.contains { $0.name == "background-color" })
+
+    let unchanged = children(of: children(of: bodies[1])[0])[0]
+    let plain = children(of: children(of: children(of: requireTableElement(lineTable())!)[1])[0])[0]
+    #expect(unchanged.styles == plain.styles)
+}
+
+@Test func styledSectionTitleFollowsRowSpacingAndCorners() {
+    let table = requireTableElement(styledSectionTable().listRowSpacing(.px(4)).listRowCornerRadius(.px(5)))
+    let header = children(of: children(of: children(of: table!)[1])[0])[0]
+    #expect(!header.styles.contains { $0.name == "border-bottom" })
+    for corner in ["top-left", "top-right", "bottom-left", "bottom-right"] {
+        #expect(header.styles.contains { $0.name == "border-\(corner)-radius" && $0.value == "5px" })
+    }
+    #expect(header.styles.contains { $0.name == "background-color" && $0.value == "#365A87" })
+}
+
+@Test func styledSectionTitleRendersInAStaticDocument() {
+    let rendered = HTMLRenderer().renderView(styledSectionTable())
+    let css = rendered.cssString()
+    #expect(css.contains("background-color: #365A87"))
+    #expect(css.contains("text-align: center"))
+    #expect(rendered.content.htmlString().contains("1 TEST ZAGEN"))
+}
+
 @Test func sectionAndForEachStillWorkAsViews() {
     let node = ViewNodeToWebNodeLowerer().lower(
         Section {

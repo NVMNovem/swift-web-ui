@@ -13,7 +13,9 @@
 public struct TableRows<Row> {
     enum Entry {
         case row(TableRow<Row>)
-        case section(title: String, rows: [TableRow<Row>])
+        /// A titled group. `titleModifiers` style its title row: a background,
+        /// a font, a colour, an alignment.
+        case section(title: String, titleModifiers: [ViewModifierNode], rows: [TableRow<Row>])
     }
 
     let entries: [Entry]
@@ -28,9 +30,23 @@ public struct TableRows<Row> {
         for entry in entries {
             switch entry {
             case .row(let row): rows.append(row)
-            case .section(_, let sectionRows): rows += sectionRows
+            case .section(_, _, let sectionRows): rows += sectionRows
             }
         }
         return rows
+    }
+
+    /// The same rows with `modifier` added to the title row of every section.
+    func addingSectionTitleModifier(_ modifier: ViewModifierNode) -> TableRows {
+        var result: [Entry] = []
+        for entry in entries {
+            switch entry {
+            case .row:
+                result.append(entry)
+            case .section(let title, let modifiers, let rows):
+                result.append(.section(title: title, titleModifiers: modifiers + [modifier], rows: rows))
+            }
+        }
+        return TableRows(result)
     }
 }
