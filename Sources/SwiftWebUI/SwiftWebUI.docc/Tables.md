@@ -110,6 +110,9 @@ Div {
   cut against.
 - ``Table/rowBackground(_:)`` paints a row from the row itself. It is the one piece
   of row presentation a cell cannot express, since a cell only covers its column.
+- ``Table/listRowSpacing(_:)`` puts vertical space between body rows, and
+  ``Table/listRowCornerRadius(_:)`` rounds them. With a row background they make
+  each row a card of its own — see "Rows as cards" below.
 - ``Table/stickyHeader(_:)`` keeps the header in place while rows scroll under it.
   It sticks to the nearest scrolling ancestor, so the table needs to be inside one.
 - ``Table/headerHidden(_:)`` drops the header row.
@@ -121,6 +124,28 @@ Div {
   to scroll, so the columns past that edge cannot be reached at all. Let such a
   panel be sized by its content as well (`min-width: min-content`) so it overflows
   the scroller rather than swallowing the overflow.
+
+### Rows as cards
+
+```swift
+Table(lines, id: { $0.id }) { ... }
+    .rowBackground { line in Background(line.isOdd ? "#DBE8EB" : "#DAEDCC") }
+    .listRowSpacing(.px(8))
+    .listRowCornerRadius(.px(5))
+```
+
+``Table/listRowSpacing(_:)`` is SwiftUI's name for the same idea on a `List`.
+The rows are spaced by keeping the table's borders separate
+(`border-collapse: separate; border-spacing: 0 8px`), and the gap replaces the
+divider line under each body cell. A browser spaces the table's outer edge the
+same way, so the gap also appears above the header and below the last row.
+
+A table row cannot be rounded, so ``Table/listRowCornerRadius(_:)`` rounds the
+first cell's left corners and the last cell's right ones — all four on a
+one-column table — and paints the row background on the cells, where the rounding
+shows. Header cells stay square. A browser ignores the radius on the cells of a
+collapsed table, so rounding keeps the borders separate too, with no spacing
+unless a row spacing asks for it.
 
 Two colours are read from custom properties, so a theme can set them once
 instead of restyling every cell: `--swiftwebui-table-border` and

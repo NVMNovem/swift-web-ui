@@ -59,6 +59,8 @@ public struct Table<Data: Sequence>: View {
     var showsHeader: Bool = true
     var headerIsSticky: Bool = false
     var columnLayout: TableColumnLayout?
+    var rowSpacing: SwiftCSS.Length?
+    var rowCornerRadius: SwiftCSS.Length?
 
     init(
         data: Data,
@@ -105,7 +107,9 @@ public struct Table<Data: Sequence>: View {
             rows: rows,
             showsHeader: showsHeader,
             headerIsSticky: headerIsSticky,
-            columnLayout: columnLayout ?? defaultColumnLayout
+            columnLayout: columnLayout ?? defaultColumnLayout,
+            rowSpacing: rowSpacing,
+            rowCornerRadius: rowCornerRadius
         ))
     }
 
@@ -254,6 +258,38 @@ public extension Table {
     func columnLayout(_ layout: TableColumnLayout) -> Table {
         var table = self
         table.columnLayout = layout
+        return table
+    }
+
+    /// Puts this much vertical space between the body rows.
+    ///
+    /// The SwiftUI name for the same idea on a `List`. With
+    /// ``rowBackground(_:)`` it lets rows read as separate cards: a painted row,
+    /// a gap, the next painted row. The gap replaces the divider line between
+    /// body cells, which would otherwise sit at the bottom of every card.
+    ///
+    /// The table's borders are kept apart rather than collapsed for this, and a
+    /// browser spaces the outer edge of a separated table too, so the same space
+    /// appears above the header and below the last row. Passing `nil`, the
+    /// default, keeps rows joined by their divider.
+    func listRowSpacing(_ spacing: SwiftCSS.Length?) -> Table {
+        var table = self
+        table.rowSpacing = spacing
+        return table
+    }
+
+    /// Rounds the corners of every body row.
+    ///
+    /// SwiftUI has no counterpart; the name puts it beside
+    /// ``listRowSpacing(_:)`` and ``rowBackground(_:)``, which it is meant to be
+    /// used with. A table row cannot be rounded itself, so the first cell of
+    /// each row takes the left corners and the last cell the right ones —
+    /// a one-column row takes all four — and the row's background is painted
+    /// on its cells so the rounding shows. Header cells stay square. Passing
+    /// `nil`, the default, keeps square rows.
+    func listRowCornerRadius(_ radius: SwiftCSS.Length?) -> Table {
+        var table = self
+        table.rowCornerRadius = radius
         return table
     }
 
