@@ -155,8 +155,52 @@ For the rules an inline declaration cannot express — a hover state, a striped 
 a print variant — the generated markup carries named classes:
 `swiftwebui-table`, `swiftwebui-table-header`, `swiftwebui-table-header-cell`,
 `swiftwebui-table-sort`, `swiftwebui-table-sort-indicator`,
-`swiftwebui-table-row`, and `swiftwebui-table-cell`. Those rules belong to the
+`swiftwebui-table-row`, `swiftwebui-table-cell`, `swiftwebui-table-section`, and
+`swiftwebui-table-section-header`. Those rules belong to the
 application stylesheet; SwiftWebUI declares none of them itself.
+
+## Sections and row styling
+
+A table can also be declared row by row, the way SwiftUI's
+`Table(of:columns:rows:)` does. The `rows:` builder takes ``TableRow``s,
+``ForEach`` loops and plain `for` loops over them, and ``Section``s:
+
+```swift
+Table(of: Line.self, id: { $0.id }) {
+    TableColumn("Article", value: { $0.article })
+    TableColumn("Length", alignment: .trailing, value: { $0.length }) { line in
+        Text("\(line.length) mm")
+    }
+} rows: {
+    ForEach(groups) { group in
+        Section(group.title) {                 // "Material EIK · 40 mm"
+            ForEach(group.lines) { line in
+                TableRow(line).bold(line.isFirstOfOrder)
+            }
+        }
+    }
+}
+```
+
+- Each ``Section`` becomes its own `tbody`, with the class
+  `swiftwebui-table-section`, headed by a row whose single `th` spans every
+  column (`colspan`, `scope="rowgroup"`) and carries the class
+  `swiftwebui-table-section-header`. The table keeps a single `thead`, which a
+  browser repeats at the top of every printed page, and a print stylesheet can
+  break pages between `tbody` elements. Rows outside any section are kept together
+  in a plain `tbody` of their own.
+- ``TableRow/font(_:)``, ``TableRow/bold(_:)`` and
+  ``TableRow/foregroundStyle(_:)`` style the `tr`, so every cell in the row
+  inherits them. A cell that sets its own font or colour still wins.
+- A sorted table sorts the rows within each section. The sections keep the order
+  they were declared in.
+- ``Table/rowBackground(_:)``, ``Table/listRowSpacing(_:)`` and
+  ``Table/listRowCornerRadius(_:)`` apply to these rows as to any other. A section
+  header follows the spacing (no divider line under it) and the corner radius (all
+  four corners).
+- Rows take their identity from the table's `id:`, or from rows that are
+  `Identifiable`, so a ``ForEach`` in `rows:` needs no `id:` of its own. A
+  ``Section`` inside a section is not nested: its rows join the outer section.
 
 ## Row identity
 
@@ -172,6 +216,10 @@ state between rows.
 - ``Table``
 - ``TableColumn``
 - ``TableColumnBuilder``
+- ``TableRow``
+- ``TableRows``
+- ``TableRowBuilder``
+- ``Section``
 - ``TableSort``
 - ``TableSortOrder``
 - ``TableColumnLayout``

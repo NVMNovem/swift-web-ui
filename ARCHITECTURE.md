@@ -79,7 +79,13 @@ active, which way it runs, and what clicking a header asks for — and
 `ViewNodeToWebNodeLowerer` turns that into the `table`/`thead`/`tbody` markup and
 the element declarations that give it a default look. Sorting itself is
 application state written back through a binding, so no renderer holds a
-comparator or a sorted copy of the data.
+comparator or a sorted copy of the data. A table declared with a `rows:` builder carries its
+`TableRow`s and `Section`s as a concrete `TableRows` list, built by
+`TableRowBuilder` the way `TableColumnBuilder` builds columns; the `TableNode`
+holds one section per `tbody`, and row styling travels as the row's
+`ViewModifierNode`s, lowered on the `tr` by the same code as any element.
+`Section` and `ForEach` are views only when their content is a view, so the same
+names serve the rows builder without type erasure.
 
 `Models/Rendering` keeps the shared pipeline discoverable as one responsibility: semantic `ViewNode` models, concrete `WebNode` presentation models, document metadata, and `ViewNodeToWebNodeLowerer`. Splitting those model declarations across focused files does not add lowering stages or backend semantics. The static and runtime modules remain separate top-level targets and continue to consume the same `LoweredView` output mechanically.
 

@@ -303,6 +303,158 @@ private func hasStyle(_ element: WebElementNode?, _ name: String, _ value: Strin
     #expect(css.contains("background: #DBE8EB"))
 }
 
+// MARK: - Sections and row styling
+
+private struct Line: Identifiable, Equatable {
+    let id: String
+    let article: String
+    let length: Int
+    let isFirstOfOrder: Bool
+}
+
+private struct LineGroup {
+    let title: String
+    let lines: [Line]
+}
+
+private let lineGroups = [
+    LineGroup(title: "Material EIK · 40 mm", lines: [
+        Line(id: "1", article: "Plank", length: 2400, isFirstOfOrder: true),
+        Line(id: "2", article: "Lat", length: 900, isFirstOfOrder: false),
+    ]),
+    LineGroup(title: "Material BEUK · 18 mm", lines: [
+        Line(id: "3", article: "Paneel", length: 1200, isFirstOfOrder: true),
+    ]),
+]
+
+private func lineTable(sort: Binding<TableSort?>? = nil) -> Table<[Line]> {
+    Table(of: Line.self, sort: sort) {
+        TableColumn("Article", value: { $0.article })
+        TableColumn("Length", alignment: .trailing, value: { $0.length }) { line in
+            Text("\(line.length)")
+        }
+    } rows: {
+        ForEach(lineGroups) { group in
+            Section(group.title) {
+                ForEach(group.lines) { line in
+                    TableRow(line).bold(line.isFirstOfOrder)
+                }
+            }
+        }
+    }
+}
+
+extension LineGroup: Identifiable { var id: String { title } }
+
+@Test func eachSectionIsItsOwnBodyHeadedByARowSpanningEveryColumn() {
+    let table = requireTableElement(lineTable())
+    let sections = table?.children.compactMap { elementTagName($0) } ?? []
+    #expect(sections == ["thead", "tbody", "tbody"])
+
+    let bodies = Array(children(of: table!).dropFirst())
+    #expect(bodies.allSatisfy { $0.attributes.contains { $0.name == "class" && $0.value == "swiftwebui-table-section" } })
+
+    let firstBody = children(of: bodies[0])
+    #expect(firstBody.count == 3)
+    let headerCells = children(of: firstBody[0])
+    #expect(headerCells.count == 1)
+    #expect(headerCells[0].tagName == "th")
+    #expect(headerCells[0].attributes.contains { $0.name == "colspan" && $0.value == "2" })
+    #expect(headerCells[0].attributes.contains { $0.name == "scope" && $0.value == "rowgroup" })
+    #expect(text(in: .element(headerCells[0])) == "Material EIK · 40 mm")
+    #expect(children(of: bodies[1]).count == 2)
+}
+
+@Test func tableRowStylingLandsOnTheRow() {
+    let table = requireTableElement(
+        Table(of: Line.self) {
+            TableColumn("Article", value: { $0.article })
+        } rows: {
+            TableRow(lineGroups[0].lines[0]).bold()
+            TableRow(lineGroups[0].lines[1])
+                .font(.system(size: 11))
+                .foregroundStyle(.hex("#c00"))
+        }
+    )
+    let rows = children(of: table?.children.last)
+    #expect(rows.count == 2)
+    #expect(rows[0].styles.contains { $0.name == "font-weight" && $0.value == "bold" })
+    #expect(rows[1].styles.contains { $0.name == "color" && $0.value == "#c00" })
+    #expect(rows[1].styles.contains { $0.name == "font-size" && $0.value == "11px" })
+    #expect(!rows[1].styles.contains { $0.name == "font-weight" })
+    // Rows outside a section stay in one plain body, as before.
+    #expect(table?.children.last.flatMap { node -> [WebAttribute]? in
+        guard case .element(let body) = node else { return nil }
+        return body.attributes
+    } == [])
+}
+
+@Test func rowsAreSortedWithinTheirSectionAndSectionsKeepTheirOrder() {
+    let box = SortBox(TableSort("Length"))
+    let table = requireTableElement(lineTable(sort: sortBinding(box)))
+    let bodies = Array(children(of: table!).dropFirst())
+    let firstArticles = children(of: bodies[0]).dropFirst().compactMap { row in
+        children(of: row).first.flatMap { text(in: .element($0)) }
+    }
+    #expect(firstArticles == ["Lat", "Plank"])
+    #expect(text(in: .element(children(of: children(of: bodies[1])[0])[0])) == "Material BEUK · 18 mm")
+}
+
+@Test func looseRowsAroundASectionGetTheirOwnBodies() {
+    let lines = lineGroups[0].lines
+    let table = requireTableElement(
+        Table(of: Line.self) {
+            TableColumn("Article", value: { $0.article })
+        } rows: {
+            TableRow(lines[0])
+            Section("Rest") {
+                for line in lines.dropFirst() { TableRow(line) }
+            }
+            if lines.count > 1 { TableRow(lines[1]) }
+        }
+    )
+    let bodies = Array(children(of: table!).dropFirst())
+    #expect(bodies.map { children(of: $0).count } == [1, 2, 1])
+    #expect(bodies[0].attributes.isEmpty)
+}
+
+@Test func sectionHeadersFollowRowSpacingAndCorners() {
+    let table = requireTableElement(lineTable().listRowSpacing(.px(8)).listRowCornerRadius(.px(5)))
+    let header = children(of: children(of: children(of: table!)[1])[0])[0]
+    #expect(!header.styles.contains { $0.name == "border-bottom" })
+    for corner in ["top-left", "top-right", "bottom-left", "bottom-right"] {
+        #expect(header.styles.contains { $0.name == "border-\(corner)-radius" && $0.value == "5px" })
+    }
+
+    let plain = requireTableElement(lineTable())
+    let plainHeader = children(of: children(of: children(of: plain!)[1])[0])[0]
+    #expect(plainHeader.styles.contains { $0.name == "border-bottom" })
+    #expect(!plainHeader.styles.contains { $0.name.hasSuffix("-radius") })
+}
+
+@Test func sectionAndForEachStillWorkAsViews() {
+    let node = ViewNodeToWebNodeLowerer().lower(
+        Section {
+            ForEach(["a", "b"], id: { $0 }) { Text($0) }
+        }.makeViewNode()
+    )
+    guard case .element(let section) = node else {
+        Issue.record("Expected a section element")
+        return
+    }
+    #expect(section.tagName == "section")
+    #expect(section.children.count == 2)
+    #expect(text(in: node) == "a")
+}
+
+@Test func sectionedTableRendersInAStaticDocument() {
+    let html = HTMLRenderer().renderView(lineTable()).content.htmlString()
+    #expect(html.contains("colspan=\"2\""))
+    #expect(html.contains("scope=\"rowgroup\""))
+    #expect(html.contains("Material EIK · 40 mm"))
+    #expect(html.split(separator: "<tbody").count == 3)
+}
+
 // MARK: - Static rendering
 
 @Test func tableRendersAsMarkupAStaticDocumentCanServe() {

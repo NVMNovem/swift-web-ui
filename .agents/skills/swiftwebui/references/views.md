@@ -149,6 +149,22 @@ The width and alignment of a column belong to `TableColumn`. Everything else is 
 normal modifier on the table. The application owns the sorting, through the
 binding.
 
+Groups and per-row styling use SwiftUI's `rows:` form. Each `Section` is its own
+`tbody` with a title row spanning every column; `TableRow` takes `font`, `bold`
+and `foregroundStyle` for the whole row:
+
+```swift
+Table(of: Line.self, id: { $0.id }) {
+    TableColumn("Article", value: { $0.article })
+} rows: {
+    ForEach(groups) { group in
+        Section(group.title) {
+            ForEach(group.lines) { line in TableRow(line).bold(line.isFirstOfOrder) }
+        }
+    }
+}
+```
+
 ## Tabs
 
 ```swift
