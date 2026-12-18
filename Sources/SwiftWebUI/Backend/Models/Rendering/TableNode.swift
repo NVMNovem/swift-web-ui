@@ -61,18 +61,26 @@ public struct TableNode {
     public let headerIsSticky: Bool
     /// How the columns are sized.
     public let columnLayout: TableColumnLayout
+    /// The vertical space between body rows, when they stand apart.
+    public let rowSpacing: SwiftCSS.Length?
+    /// The corner radius of every body row, when rows are rounded.
+    public let rowCornerRadius: SwiftCSS.Length?
 
     public init(
         columns: [Column],
         rows: [Row],
         showsHeader: Bool,
         headerIsSticky: Bool,
-        columnLayout: TableColumnLayout
+        columnLayout: TableColumnLayout,
+        rowSpacing: SwiftCSS.Length? = nil,
+        rowCornerRadius: SwiftCSS.Length? = nil
     ) {
         self.columns = columns
         self.rows = rows
         self.showsHeader = showsHeader
         self.headerIsSticky = headerIsSticky
         self.columnLayout = columnLayout
+        self.rowSpacing = rowSpacing
+        self.rowCornerRadius = rowCornerRadius
     }
 }

@@ -357,23 +357,33 @@ public struct ViewNodeToWebNodeLowerer {
         }
 
         let bodyRows = table.rows.map { row -> WebNode in
-            var styles: [WebStyleDeclaration] = []
-            if let background = row.background {
-                styles.append(background.color.map { .init(name: "background-color", value: $0.rawValue) }
-                    ?? .init(name: "background", value: background.rawCSSValue))
+            var background: [WebStyleDeclaration] = []
+            if let rowBackground = row.background {
+                background.append(rowBackground.color.map { .init(name: "background-color", value: $0.rawValue) }
+                    ?? .init(name: "background", value: rowBackground.rawCSSValue))
             }
-            let cells = zip(row.cells, table.columns).map { cell, column in
-                WebNode.element(.init(
+            // A rounded cell does not clip the row's background, so a rounded row
+            // is painted cell by cell instead.
+            let paintsCells = table.rowCornerRadius != nil
+            let lastIndex = min(row.cells.count, table.columns.count) - 1
+            let cells = zip(row.cells, table.columns).enumerated().map { index, pair in
+                let (cell, column) = pair
+                var styles = bodyCellStyles(column, separatesRows: table.rowSpacing != nil)
+                if let radius = table.rowCornerRadius {
+                    styles += rowCornerStyles(radius, isFirst: index == 0, isLast: index == lastIndex)
+                }
+                if paintsCells { styles += background }
+                return WebNode.element(.init(
                     tagName: "td",
                     attributes: [.init(name: "class", value: "swiftwebui-table-cell")],
-                    styles: bodyCellStyles(column),
+                    styles: styles,
                     children: flattenedChildren(of: lower(cell, modifiers: [], metadata: &metadata))
                 ))
             }
             return .element(.init(
                 tagName: "tr",
                 attributes: [.init(name: "class", value: "swiftwebui-table-row")],
-                styles: styles,
+                styles: paintsCells ? [] : background,
                 children: cells
             ))
         }
@@ -382,7 +392,7 @@ public struct ViewNodeToWebNodeLowerer {
         return element(
             tagName: "table",
             baseAttributes: [.init(name: "class", value: "swiftwebui-table")],
-            baseStyles: tableStyles(table.columnLayout),
+            baseStyles: tableStyles(table),
             modifiers: modifiers,
             children: children
         )
@@ -438,13 +448,28 @@ public struct ViewNodeToWebNodeLowerer {
         ))
     }
 
-    private func tableStyles(_ columnLayout: TableColumnLayout) -> [WebStyleDeclaration] {
-        [
-            style(Width(.percent(100)).cssDeclaration),
-            style(RawProperty("border-collapse", "collapse").cssDeclaration),
-            style(RawProperty("table-layout", columnLayout == .fixed ? "fixed" : "auto").cssDeclaration),
-            .init(name: "text-align", value: "left"),
-        ]
+    /// The table element's own defaults.
+    ///
+    /// Rows that stand apart or are rounded need the borders kept separate: a
+    /// collapsed table has no spacing between cells, and a browser ignores
+    /// `border-radius` on the cells of one. The horizontal spacing stays zero so
+    /// the cells of a row still meet.
+    private func tableStyles(_ table: TableNode) -> [WebStyleDeclaration] {
+        var styles = [style(Width(.percent(100)).cssDeclaration)]
+        if table.rowSpacing != nil || table.rowCornerRadius != nil {
+            styles.append(style(BorderCollapse(.separate).cssDeclaration))
+            let spacing = if let rowSpacing = table.rowSpacing {
+                BorderSpacing(.zero, rowSpacing)
+            } else {
+                BorderSpacing(.zero)
+            }
+            styles.append(style(spacing.cssDeclaration))
+        } else {
+            styles.append(style(BorderCollapse(.collapse).cssDeclaration))
+        }
+        styles.append(style(RawProperty("table-layout", table.columnLayout == .fixed ? "fixed" : "auto").cssDeclaration))
+        styles.append(.init(name: "text-align", value: "left"))
+        return styles
     }
 
     private func headerCellStyles(_ column: TableNode.Column, isSticky: Bool) -> [WebStyleDeclaration] {
@@ -465,13 +490,33 @@ public struct ViewNodeToWebNodeLowerer {
         return styles
     }
 
-    private func bodyCellStyles(_ column: TableNode.Column) -> [WebStyleDeclaration] {
-        [
+    /// A body cell's defaults. Rows that stand apart are separated by their gap,
+    /// so they drop the divider line.
+    private func bodyCellStyles(_ column: TableNode.Column, separatesRows: Bool) -> [WebStyleDeclaration] {
+        var styles: [WebStyleDeclaration] = [
             .init(name: "padding", value: "0.5rem 0.75rem"),
             .init(name: "text-align", value: textAlignmentValue(column.alignment)),
             .init(name: "vertical-align", value: "middle"),
-            .init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"),
         ]
+        if !separatesRows {
+            styles.append(.init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"))
+        }
+        return styles
+    }
+
+    /// The corners a body cell takes when rows are rounded: the left ones on the
+    /// first cell, the right ones on the last, all four on a cell that is both.
+    private func rowCornerStyles(_ radius: SwiftCSS.Length, isFirst: Bool, isLast: Bool) -> [WebStyleDeclaration] {
+        var styles: [WebStyleDeclaration] = []
+        if isFirst {
+            styles.append(style(BorderTopLeftRadius(radius).cssDeclaration))
+            styles.append(style(BorderBottomLeftRadius(radius).cssDeclaration))
+        }
+        if isLast {
+            styles.append(style(BorderTopRightRadius(radius).cssDeclaration))
+            styles.append(style(BorderBottomRightRadius(radius).cssDeclaration))
+        }
+        return styles
     }
 
     /// A header button that looks like the header text it replaces.

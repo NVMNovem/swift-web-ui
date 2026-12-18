@@ -245,7 +245,8 @@ struct ProductsTable: View {
 
 Column width and alignment belong to the column; everything else is an ordinary
 modifier on the table, which is also the element the defaults are declared on, so
-a modifier overrides them.
+a modifier overrides them. `rowBackground`, `listRowSpacing` and
+`listRowCornerRadius` together turn the rows into separate rounded cards.
 
 ## Drag and drop
 

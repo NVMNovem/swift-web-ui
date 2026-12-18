@@ -219,6 +219,90 @@ private func productTable(sort: Binding<TableSort?>? = nil) -> Table<[Product]> 
     })
 }
 
+// MARK: - Row spacing and corners
+
+private func hasStyle(_ element: WebElementNode?, _ name: String, _ value: String? = nil) -> Bool {
+    element?.styles.contains { $0.name == name && (value == nil || $0.value == value) } == true
+}
+
+@Test func rowsStayJoinedByTheirDividerWithoutSpacingOrCorners() {
+    let table = requireTableElement(productTable())
+    #expect(hasStyle(table, "border-collapse", "collapse"))
+    #expect(!hasStyle(table, "border-spacing"))
+    let cells = children(of: children(of: table?.children.last)[0])
+    #expect(cells.allSatisfy { hasStyle($0, "border-bottom") })
+    #expect(cells.allSatisfy { !$0.styles.contains { $0.name.hasSuffix("-radius") } })
+}
+
+@Test func listRowSpacingSeparatesTheRowsAndDropsTheDivider() {
+    let table = requireTableElement(productTable().listRowSpacing(.px(8)))
+    #expect(hasStyle(table, "border-collapse", "separate"))
+    #expect(hasStyle(table, "border-spacing", "0 8px"))
+    #expect(!hasStyle(table, "border-collapse", "collapse"))
+
+    let bodyCells = children(of: table?.children.last).flatMap { children(of: $0) }
+    #expect(bodyCells.count == 9)
+    #expect(bodyCells.allSatisfy { !hasStyle($0, "border-bottom") })
+    // The header keeps its own rule under it.
+    let headerCells = children(of: firstChild(of: table?.children.first))
+    #expect(headerCells.allSatisfy { hasStyle($0, "border-bottom") })
+}
+
+@Test func listRowCornerRadiusRoundsTheOuterCellsOfEveryBodyRow() {
+    let table = requireTableElement(
+        productTable()
+            .rowBackground { $0.id == "a" ? Background("#eef") : nil }
+            .listRowCornerRadius(.px(5))
+    )
+    // Cells of a collapsed table cannot be rounded.
+    #expect(hasStyle(table, "border-collapse", "separate"))
+    #expect(hasStyle(table, "border-spacing", "0"))
+
+    for row in children(of: table?.children.last) {
+        let cells = children(of: row)
+        #expect(hasStyle(cells[0], "border-top-left-radius", "5px"))
+        #expect(hasStyle(cells[0], "border-bottom-left-radius", "5px"))
+        #expect(!hasStyle(cells[0], "border-top-right-radius"))
+        #expect(!cells[1].styles.contains { $0.name.hasSuffix("-radius") })
+        #expect(hasStyle(cells[2], "border-top-right-radius", "5px"))
+        #expect(hasStyle(cells[2], "border-bottom-right-radius", "5px"))
+        #expect(!hasStyle(cells[2], "border-top-left-radius"))
+    }
+
+    // The painted row carries its background on its cells, where the rounding is.
+    let painted = children(of: table?.children.last)[1]
+    #expect(!hasStyle(painted, "background"))
+    #expect(children(of: painted).allSatisfy { hasStyle($0, "background", "#eef") })
+
+    let headerCells = children(of: firstChild(of: table?.children.first))
+    #expect(headerCells.allSatisfy { !$0.styles.contains { $0.name.hasSuffix("-radius") } })
+}
+
+@Test func aOneColumnRowTakesAllFourCorners() {
+    let table = requireTableElement(
+        Table(products, id: { $0.id }) { TableColumn("Name", value: { $0.name }) }
+            .listRowCornerRadius(.px(5))
+    )
+    let cell = children(of: children(of: table?.children.last)[0])[0]
+    for corner in ["top-left", "top-right", "bottom-left", "bottom-right"] {
+        #expect(hasStyle(cell, "border-\(corner)-radius", "5px"))
+    }
+}
+
+@Test func rowSpacingAndCornersRenderInAStaticDocument() {
+    let css = HTMLRenderer().renderView(
+        Table([products[0]], id: { $0.id }) { TableColumn("Name", value: { $0.name }) }
+            .rowBackground { _ in Background("#DBE8EB") }
+            .listRowSpacing(.px(8))
+            .listRowCornerRadius(.px(5))
+    ).cssString()
+    #expect(css.contains("border-collapse: separate"))
+    #expect(css.contains("border-spacing: 0 8px"))
+    #expect(css.contains("border-top-left-radius: 5px"))
+    #expect(css.contains("border-bottom-right-radius: 5px"))
+    #expect(css.contains("background: #DBE8EB"))
+}
+
 // MARK: - Static rendering
 
 @Test func tableRendersAsMarkupAStaticDocumentCanServe() {
