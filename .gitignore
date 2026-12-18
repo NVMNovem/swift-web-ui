@@ -7,7 +7,10 @@ DerivedData/
 **/.docc-build/
 .swiftpm
 .netrc
-.claude
+# Local Claude Code state stays out of git. `.claude/skills` is a tracked symlink to
+# `.agents/skills`, where the tool-neutral project skills live.
+.claude/*
+!.claude/skills
 Examples/RuntimeCounter/dist/
 Examples/RuntimeCounter/.dist-staging/
 Examples/RuntimeCounter/.dist-previous/
