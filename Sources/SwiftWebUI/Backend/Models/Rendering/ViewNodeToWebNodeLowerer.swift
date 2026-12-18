@@ -356,7 +356,7 @@ public struct ViewNodeToWebNodeLowerer {
             )))
         }
 
-        let bodyRows = table.rows.map { row -> WebNode in
+        func bodyRow(_ row: TableNode.Row) -> WebNode {
             var background: [WebStyleDeclaration] = []
             if let rowBackground = row.background {
                 background.append(rowBackground.color.map { .init(name: "background-color", value: $0.rawValue) }
@@ -380,14 +380,26 @@ public struct ViewNodeToWebNodeLowerer {
                     children: flattenedChildren(of: lower(cell, modifiers: [], metadata: &metadata))
                 ))
             }
-            return .element(.init(
+            // Row styling lands on the row, so every cell inherits it.
+            return element(
                 tagName: "tr",
-                attributes: [.init(name: "class", value: "swiftwebui-table-row")],
-                styles: paintsCells ? [] : background,
+                baseAttributes: [.init(name: "class", value: "swiftwebui-table-row")],
+                baseStyles: paintsCells ? [] : background,
+                modifiers: row.modifiers,
                 children: cells
-            ))
+            )
         }
-        children.append(.element(.init(tagName: "tbody", children: bodyRows)))
+
+        for section in table.sections {
+            var rows: [WebNode] = []
+            var attributes: [WebAttribute] = []
+            if let title = section.title {
+                attributes.append(.init(name: "class", value: "swiftwebui-table-section"))
+                rows.append(sectionHeaderRow(title, table: table))
+            }
+            for row in section.rows { rows.append(bodyRow(row)) }
+            children.append(.element(.init(tagName: "tbody", attributes: attributes, children: rows)))
+        }
 
         return element(
             tagName: "table",
@@ -396,6 +408,34 @@ public struct ViewNodeToWebNodeLowerer {
             modifiers: modifiers,
             children: children
         )
+    }
+
+    /// The title row of a table section: one `th` spanning every column, a header
+    /// for the rows of its `tbody`.
+    private func sectionHeaderRow(_ title: String, table: TableNode) -> WebNode {
+        var styles: [WebStyleDeclaration] = [
+            .init(name: "padding", value: "0.5rem 0.75rem"),
+            .init(name: "font-weight", value: "600"),
+            .init(name: "text-align", value: "left"),
+            .init(name: "background-color", value: "var(--swiftwebui-table-header-background, #f6f6f6)"),
+        ]
+        if table.rowSpacing == nil {
+            styles.append(.init(name: "border-bottom", value: "1px solid var(--swiftwebui-table-border, #e0e0e0)"))
+        }
+        if let radius = table.rowCornerRadius {
+            styles += rowCornerStyles(radius, isFirst: true, isLast: true)
+        }
+        let cell = WebNode.element(.init(
+            tagName: "th",
+            attributes: [
+                .init(name: "class", value: "swiftwebui-table-section-header"),
+                .init(name: "colspan", value: "\(max(table.columns.count, 1))"),
+                .init(name: "scope", value: "rowgroup"),
+            ],
+            styles: styles,
+            children: [.text(title)]
+        ))
+        return .element(.init(tagName: "tr", children: [cell]))
     }
 
     /// One `th`, as a sort button when the column can be sorted by and as plain

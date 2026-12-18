@@ -47,15 +47,38 @@ public struct TableNode {
     public struct Row {
         public let cells: [ViewNode]
         public let background: Background?
+        /// Styling of the row as a whole — a font, a weight, a colour — that every
+        /// cell inherits.
+        public let modifiers: [ViewModifierNode]
 
-        public init(cells: [ViewNode], background: Background?) {
+        public init(cells: [ViewNode], background: Background?, modifiers: [ViewModifierNode] = []) {
             self.cells = cells
             self.background = background
+            self.modifiers = modifiers
+        }
+    }
+
+    /// A run of rows that is lowered as one `tbody`, optionally headed by a title
+    /// row spanning every column.
+    public struct Section {
+        public let title: String?
+        public let rows: [Row]
+
+        public init(title: String?, rows: [Row]) {
+            self.title = title
+            self.rows = rows
         }
     }
 
     public let columns: [Column]
-    public let rows: [Row]
+    /// The body sections, in order. A table without sections has one, untitled.
+    public let sections: [Section]
+    /// Every body row, in order, across sections.
+    public var rows: [Row] {
+        var rows: [Row] = []
+        for section in sections { rows += section.rows }
+        return rows
+    }
     public let showsHeader: Bool
     /// Whether the header stays put while the rows scroll under it.
     public let headerIsSticky: Bool
@@ -75,8 +98,28 @@ public struct TableNode {
         rowSpacing: SwiftCSS.Length? = nil,
         rowCornerRadius: SwiftCSS.Length? = nil
     ) {
+        self.init(
+            columns: columns,
+            sections: [.init(title: nil, rows: rows)],
+            showsHeader: showsHeader,
+            headerIsSticky: headerIsSticky,
+            columnLayout: columnLayout,
+            rowSpacing: rowSpacing,
+            rowCornerRadius: rowCornerRadius
+        )
+    }
+
+    public init(
+        columns: [Column],
+        sections: [Section],
+        showsHeader: Bool,
+        headerIsSticky: Bool,
+        columnLayout: TableColumnLayout,
+        rowSpacing: SwiftCSS.Length? = nil,
+        rowCornerRadius: SwiftCSS.Length? = nil
+    ) {
         self.columns = columns
-        self.rows = rows
+        self.sections = sections
         self.showsHeader = showsHeader
         self.headerIsSticky = headerIsSticky
         self.columnLayout = columnLayout

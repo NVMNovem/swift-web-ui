@@ -158,7 +158,8 @@ there, it doesn't exist.
 - `onAppear(perform:)`, `onDisappear(perform:)`, `task(priority:_:)`, `task(id:priority:_:)`, `onChange(of:initial:_:)` (two forms: `{ old, new in }` and `{ }`)
 - `sheet(isPresented:content:)`
 - `locale(_:)`, `localizationCatalog(_:)`, `localizationResolver(_:)`
-- `Table` only: `.stickyHeader()`, `.rowBackground { row in Background? }`
+- `Table` only: `.stickyHeader()`, `.rowBackground { row in Background? }`, `.listRowSpacing(_:)`, `.listRowCornerRadius(_:)`
+- `TableRow` (in a table's `rows:` builder): `.font(_:)`, `.bold(_:)`, `.foregroundStyle(_:)` style the whole row.
 
 ## Static-only client state
 

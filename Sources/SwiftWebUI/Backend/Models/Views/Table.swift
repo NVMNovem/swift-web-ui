@@ -33,8 +33,16 @@ import SwiftCSS
 /// to ``TableColumn``, and the generated class names —
 /// `swiftwebui-table`, `swiftwebui-table-header`, `swiftwebui-table-header-cell`,
 /// `swiftwebui-table-sort`, `swiftwebui-table-sort-indicator`,
-/// `swiftwebui-table-row`, and `swiftwebui-table-cell` — are there for the rules an
+/// `swiftwebui-table-row`, `swiftwebui-table-cell`, `swiftwebui-table-section`, and
+/// `swiftwebui-table-section-header` — are there for the rules an
 /// inline declaration cannot express, such as a hover state.
+///
+/// ### Sections and row styling
+///
+/// Declared with `rows:`, like SwiftUI's `Table(of:columns:rows:)`, a table
+/// takes ``TableRow``s that style a whole row and ``Section``s that group rows
+/// under a title row spanning every column. See `Table(of:id:sort:columns:rows:)`
+/// and the Tables article.
 ///
 /// ### Sorting
 ///
@@ -55,6 +63,9 @@ public struct Table<Data: Sequence>: View {
     let identify: ((Row) -> ViewIdentityToken)?
     let columns: [TableColumn<Row>]
     let sort: Binding<TableSort?>?
+    /// The rows of a table built with a `rows:` builder: rows, sections and
+    /// per-row styling. `nil` for a table built from `data` alone.
+    let rowContent: TableRows<Row>?
     var rowBackground: ((Row) -> Background?)?
     var showsHeader: Bool = true
     var headerIsSticky: Bool = false
@@ -66,31 +77,40 @@ public struct Table<Data: Sequence>: View {
         data: Data,
         identify: ((Row) -> ViewIdentityToken)?,
         columns: [TableColumn<Row>],
-        sort: Binding<TableSort?>?
+        sort: Binding<TableSort?>?,
+        rowContent: TableRows<Row>? = nil
     ) {
         self.data = data
         self.identify = identify
         self.columns = columns
         self.sort = sort
+        self.rowContent = rowContent
     }
 
     public var body: Never { fatalError("Table primitive body unavailable") }
 
     public func makeViewNode(in context: ViewContext) -> ViewNode {
         let activeSort = sort?.wrappedValue
-        var rows: [TableNode.Row] = []
-        for (index, row) in orderedRows(activeSort).enumerated() {
-            let rowContext: ViewContext
-            if let identify {
-                rowContext = context.appending(.identified(identify(row)))
-            } else {
-                rowContext = context.child(index)
+        var sections: [TableNode.Section] = []
+        var position = 0
+        for group in rowGroups() {
+            var rows: [TableNode.Row] = []
+            for tableRow in ordered(group.rows, by: activeSort) {
+                let row = tableRow.value
+                let rowContext: ViewContext
+                if let identify {
+                    rowContext = context.appending(.identified(identify(row)))
+                } else {
+                    rowContext = context.child(position)
+                }
+                position += 1
+                var cells: [ViewNode] = []
+                for (column, cellIndex) in zip(columns, columns.indices) {
+                    cells.append(column.content(row, rowContext.child(cellIndex)))
+                }
+                rows.append(.init(cells: cells, background: rowBackground?(row), modifiers: tableRow.modifiers))
             }
-            var cells: [ViewNode] = []
-            for (column, cellIndex) in zip(columns, columns.indices) {
-                cells.append(column.content(row, rowContext.child(cellIndex)))
-            }
-            rows.append(.init(cells: cells, background: rowBackground?(row)))
+            sections.append(.init(title: group.title, rows: rows))
         }
 
         return .table(.init(
@@ -104,7 +124,7 @@ public struct Table<Data: Sequence>: View {
                     sortAction: sortAction(for: column, activeSort: activeSort)
                 )
             },
-            rows: rows,
+            sections: sections,
             showsHeader: showsHeader,
             headerIsSticky: headerIsSticky,
             columnLayout: columnLayout ?? defaultColumnLayout,
@@ -124,19 +144,45 @@ public struct Table<Data: Sequence>: View {
         columns.contains { $0.width != nil } ? .fixed : .sizedToContent
     }
 
-    /// The rows in the order they are to be shown.
+    /// The rows of one group in the order they are to be shown.
     ///
     /// Sorting happens here rather than in the caller so that a table is declared
     /// from the data as it is held, and so the header and the rows can never
-    /// disagree about which column is the sorted one.
-    private func orderedRows(_ activeSort: TableSort?) -> [Row] {
-        let rows = Array(data)
+    /// disagree about which column is the sorted one. Rows are sorted within their
+    /// section; the sections keep the order they were declared in.
+    private func ordered(_ rows: [TableRow<Row>], by activeSort: TableSort?) -> [TableRow<Row>] {
         guard let activeSort,
               let column = columns.first(where: { $0.id == activeSort.columnID }),
               let comparator = column.comparator
         else { return rows }
-        let ascending = rows.sorted(by: comparator)
+        let ascending = rows.sorted { comparator($0.value, $1.value) }
         return activeSort.order == .ascending ? ascending : Array(ascending.reversed())
+    }
+
+    /// The body groups: one per ``Section``, and one per run of rows outside a
+    /// section. A table built from `data` alone is one untitled group.
+    private func rowGroups() -> [(title: String?, rows: [TableRow<Row>])] {
+        guard let rowContent else {
+            var rows: [TableRow<Row>] = []
+            for row in data { rows.append(TableRow(row)) }
+            return [(nil, rows)]
+        }
+        var groups: [(title: String?, rows: [TableRow<Row>])] = []
+        var loose: [TableRow<Row>] = []
+        for entry in rowContent.entries {
+            switch entry {
+            case .row(let row):
+                loose.append(row)
+            case .section(let title, let rows):
+                if !loose.isEmpty {
+                    groups.append((nil, loose))
+                    loose = []
+                }
+                groups.append((title, rows))
+            }
+        }
+        if !loose.isEmpty || groups.isEmpty { groups.append((nil, loose)) }
+        return groups
     }
 
     /// What clicking `column`'s header asks for.
@@ -208,6 +254,60 @@ public extension Table {
     }
 }
 
+public extension Table {
+    /// Creates a keyed table whose rows, sections and row styling are declared
+    /// in a `rows:` builder, the way SwiftUI's `Table(of:columns:rows:)` does.
+    ///
+    /// ```swift
+    /// Table(of: Line.self, id: { $0.id }) {
+    ///     TableColumn("Article", value: { $0.article })
+    ///     TableColumn("Length", alignment: .trailing, value: { $0.length })
+    /// } rows: {
+    ///     ForEach(groups) { group in
+    ///         Section(group.title) {
+    ///             ForEach(group.lines) { line in
+    ///                 TableRow(line).bold(line.isFirstOfOrder)
+    ///             }
+    ///         }
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// Each ``Section`` becomes its own `tbody`, headed by a row whose one cell
+    /// spans every column. When the table is sorted, rows are sorted within their
+    /// section and the sections keep their order.
+    init<Value, ID: ViewIdentifiable>(
+        of rowType: Value.Type,
+        id: @escaping (Value) -> ID,
+        sort: Binding<TableSort?>? = nil,
+        @TableColumnBuilder<Value> columns: () -> [TableColumn<Value>],
+        @TableRowBuilder<Value> rows: () -> TableRows<Value>
+    ) where Data == [Value] {
+        let content = rows()
+        var values: [Value] = []
+        for row in content.allRows { values.append(row.value) }
+        self.init(
+            data: values,
+            identify: { id($0).viewIdentityToken },
+            columns: columns(),
+            sort: sort,
+            rowContent: content
+        )
+    }
+
+    /// Creates a keyed table with a `rows:` builder, sorted through a
+    /// non-optional binding.
+    init<Value, ID: ViewIdentifiable>(
+        of rowType: Value.Type,
+        id: @escaping (Value) -> ID,
+        sort: Binding<TableSort>,
+        @TableColumnBuilder<Value> columns: () -> [TableColumn<Value>],
+        @TableRowBuilder<Value> rows: () -> TableRows<Value>
+    ) where Data == [Value] {
+        self.init(of: rowType, id: id, sort: sort.optionalSort, columns: columns, rows: rows)
+    }
+}
+
 public extension Table where Data.Element: Identifiable, Data.Element.ID: ViewIdentifiable {
     /// Creates a table keyed by each row's own identity.
     init(
@@ -226,6 +326,29 @@ public extension Table where Data.Element: Identifiable, Data.Element.ID: ViewId
         @TableColumnBuilder<Row> columns: () -> [TableColumn<Row>]
     ) {
         self.init(data, id: { $0.id }, sort: sort.optionalSort, columns: columns)
+    }
+}
+
+public extension Table {
+    /// Creates a table keyed by each row's own identity, with a `rows:` builder.
+    init<Value: Identifiable>(
+        of rowType: Value.Type,
+        sort: Binding<TableSort?>? = nil,
+        @TableColumnBuilder<Value> columns: () -> [TableColumn<Value>],
+        @TableRowBuilder<Value> rows: () -> TableRows<Value>
+    ) where Data == [Value], Value.ID: ViewIdentifiable {
+        self.init(of: rowType, id: { $0.id }, sort: sort, columns: columns, rows: rows)
+    }
+
+    /// Creates a table keyed by each row's own identity, with a `rows:` builder,
+    /// sorted through a non-optional binding.
+    init<Value: Identifiable>(
+        of rowType: Value.Type,
+        sort: Binding<TableSort>,
+        @TableColumnBuilder<Value> columns: () -> [TableColumn<Value>],
+        @TableRowBuilder<Value> rows: () -> TableRows<Value>
+    ) where Data == [Value], Value.ID: ViewIdentifiable {
+        self.init(of: rowType, id: { $0.id }, sort: sort.optionalSort, columns: columns, rows: rows)
     }
 }
 
