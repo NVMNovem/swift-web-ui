@@ -160,6 +160,7 @@ there, it doesn't exist.
 - `locale(_:)`, `localizationCatalog(_:)`, `localizationResolver(_:)`
 - `Table` only: `.stickyHeader()`, `.rowBackground { row in Background? }`, `.listRowSpacing(_:)`, `.listRowCornerRadius(_:)`
 - `TableRow` (in a table's `rows:` builder): `.font(_:)`, `.bold(_:)`, `.foregroundStyle(_:)` style the whole row.
+- `Section` (in a table's `rows:` builder) styles its title row: `.listRowBackground(Background?)`, `.font(_:)`, `.bold(_:)`, `.foregroundStyle(_:)`, `.multilineTextAlignment(_:)`. Don't reach for `--swiftwebui-table-header-background` or a `.swiftwebui-table-section-header` rule to colour one section.
 
 ## Static-only client state
 

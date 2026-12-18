@@ -62,10 +62,14 @@ public struct TableNode {
     /// row spanning every column.
     public struct Section {
         public let title: String?
+        /// Styling of the title row — a background, a font, a colour, an
+        /// alignment — applied to its one cell over the defaults.
+        public let titleModifiers: [ViewModifierNode]
         public let rows: [Row]
 
-        public init(title: String?, rows: [Row]) {
+        public init(title: String?, titleModifiers: [ViewModifierNode] = [], rows: [Row]) {
             self.title = title
+            self.titleModifiers = titleModifiers
             self.rows = rows
         }
     }

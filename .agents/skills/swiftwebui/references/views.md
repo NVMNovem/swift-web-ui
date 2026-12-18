@@ -151,7 +151,9 @@ binding.
 
 Groups and per-row styling use SwiftUI's `rows:` form. Each `Section` is its own
 `tbody` with a title row spanning every column; `TableRow` takes `font`, `bold`
-and `foregroundStyle` for the whole row:
+and `foregroundStyle` for the whole row, and a `Section` takes
+`listRowBackground`, `font`, `bold`, `foregroundStyle` and
+`multilineTextAlignment` for its title row:
 
 ```swift
 Table(of: Line.self, id: { $0.id }) {
@@ -161,6 +163,8 @@ Table(of: Line.self, id: { $0.id }) {
         Section(group.title) {
             ForEach(group.lines) { line in TableRow(line).bold(line.isFirstOfOrder) }
         }
+        .listRowBackground(Background(.hex("#365A87")))   // a coloured separator bar
+        .foregroundStyle(.white)
     }
 }
 ```

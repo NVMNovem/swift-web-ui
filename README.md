@@ -248,7 +248,8 @@ modifier on the table, which is also the element the defaults are declared on, s
 a modifier overrides them. `rowBackground`, `listRowSpacing` and
 `listRowCornerRadius` together turn the rows into separate rounded cards.
 Declared with `rows:`, as in SwiftUI, a table groups rows into `Section`s with a
-title row spanning every column, and styles single rows with `TableRow(…).bold()`.
+title row spanning every column — styled with `listRowBackground`, `font` and
+`foregroundStyle` on the `Section` — and styles single rows with `TableRow(…).bold()`.
 
 ## Drag and drop
 
